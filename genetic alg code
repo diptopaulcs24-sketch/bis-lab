@@ -1,0 +1,73 @@
+import random
+import matplotlib.pyplot as plt
+
+# Genetic Algorithm Parameters
+POPULATION_SIZE = 100
+GENE_LENGTH = 50
+GENERATIONS = 100
+TOURNAMENT_SIZE = 5
+CROSSOVER_RATE = 0.8
+MUTATION_RATE = 0.02
+
+def create_individual():
+    return [random.choice([0, 1]) for _ in range(GENE_LENGTH)]
+
+def get_fitness(individual):
+    return sum(individual)
+
+def select_tournament(population):
+    candidates = random.sample(population, TOURNAMENT_SIZE)
+    return max(candidates, key=get_fitness)
+
+def crossover(parent1, parent2):
+    if random.random() < CROSSOVER_RATE:
+        point = random.randint(1, GENE_LENGTH - 1)
+        child1 = parent1[:point] + parent2[point:]
+        child2 = parent2[:point] + parent1[point:]
+        return child1, child2
+    return parent1.copy(), parent2.copy()
+
+def mutate(individual):
+    for i in range(GENE_LENGTH):
+        if random.random() < MUTATION_RATE:
+            individual[i] = 1 - individual[i]
+
+# Main Genetic Algorithm Loop
+population = [create_individual() for _ in range(POPULATION_SIZE)]
+best_fitness_history = []
+
+for generation in range(GENERATIONS):
+    # Sort current population by fitness
+    population = sorted(population, key=get_fitness, reverse=True)
+    best_individual = population[0]
+    best_fitness = get_fitness(best_individual)
+    best_fitness_history.append(best_fitness)
+    
+    if best_fitness == GENE_LENGTH:
+        print(f"Optimal solution found in generation {generation}!")
+        break
+        
+    new_population = [best_individual.copy()]  # Elitism: keep best individual
+    
+    while len(new_population) < POPULATION_SIZE:
+        p1 = select_tournament(population)
+        p2 = select_tournament(population)
+        c1, c2 = crossover(p1, p2)
+        mutate(c1)
+        mutate(c2)
+        new_population.extend([c1, c2])
+        
+    population = new_population[:POPULATION_SIZE]
+
+print(f"Best Individual overall: {best_individual}")
+print(f"Best Fitness reached: {get_fitness(best_individual)} / {GENE_LENGTH}")
+
+# Plot the optimization progress
+plt.figure(figsize=(8, 5))
+plt.plot(best_fitness_history, label='Best Fitness')
+plt.xlabel('Generation')
+plt.ylabel('Fitness Score')
+plt.title('Genetic Algorithm Optimization Progress (OneMax Problem)')
+plt.grid(True)
+plt.legend()
+plt.show()
