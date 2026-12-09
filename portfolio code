@@ -1,0 +1,106 @@
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# 1. Simulate Historical Daily Returns for 4 Assets
+np.random.seed(42)
+num_assets = 4
+num_days = 252
+
+# Generate simulated daily return data
+mean_returns = np.array([0.12, 0.18, 0.15, 0.10]) / 252  # Annual returns scaled to daily
+cov_matrix = np.array([
+    [0.0004, 0.0001, 0.00015, 0.0001],
+    [0.0001, 0.0006, 0.0002, 0.00015],
+    [0.00015, 0.0002, 0.0005, 0.0001],
+    [0.0001, 0.00015, 0.0001, 0.0003]
+])
+
+returns_data = np.random.multivariate_normal(mean_returns, cov_matrix, num_days)
+assets = ['Asset_A', 'Asset_B', 'Asset_C', 'Asset_D']
+df_returns = pd.DataFrame(returns_data, columns=assets)
+
+# Risk-free rate
+risk_free_rate = 0.02 / 252
+
+# 2. Genetic Algorithm Functions for Portfolio Optimization
+POP_SIZE = 50
+GENES = num_assets
+GENS = 50
+MUT_RATE = 0.1
+
+def create_portfolio():
+    # Generate random weights and normalize them so they sum to 1.0
+    weights = np.random.rand(GENES)
+    return weights / np.sum(weights)
+
+def get_portfolio_performance(weights):
+    # Calculate annualized portfolio return and volatility
+    portfolio_return = np.sum(df_returns.mean() * weights) * 252
+    portfolio_volatility = np.sqrt(np.dot(weights.T, np.dot(df_returns.cov() * 252, weights)))
+    sharpe_ratio = (portfolio_return - 0.02) / portfolio_volatility
+    return sharpe_ratio, portfolio_return, portfolio_volatility
+
+def fitness_func(weights):
+    sharpe, _, _ = get_portfolio_performance(weights)
+    return max(0, sharpe)  # Ensure fitness is non-negative for selection
+
+def select_parent(pop):
+    # Tournament selection
+    pool = [random.choice(pop) for _ in range(3)]
+    return max(pool, key=fitness_func)
+
+def crossover_weights(p1, p2):
+    # Arithmetic crossover to maintain sum-to-one property easily
+    alpha = np.random.rand()
+    child1 = alpha * p1 + (1 - alpha) * p2
+    child2 = (1 - alpha) * p1 + alpha * p2
+    return child1 / np.sum(child1), child2 / np.sum(child2)
+
+def mutate_weights(weights):
+    if np.random.rand() < MUT_RATE:
+        idx = np.random.randint(0, GENES)
+        weights[idx] += np.random.normal(0, 0.1)
+        weights = np.clip(weights, 0, 1)  # No short-selling
+        if np.sum(weights) > 0:
+            weights = weights / np.sum(weights)
+    return weights
+
+# 3. Optimization Loop
+import random
+portfolio_pop = [create_portfolio() for _ in range(POP_SIZE)]
+best_sharpe_history = []
+
+for gen in range(GENS):
+    portfolio_pop = sorted(portfolio_pop, key=fitness_func, reverse=True)
+    best_w = portfolio_pop[0]
+    best_sharpe, best_ret, best_vol = get_portfolio_performance(best_w)
+    best_sharpe_history.append(best_sharpe)
+    
+    new_pop = [best_w.copy()]
+    while len(new_pop) < POP_SIZE:
+        parent1 = select_parent(portfolio_pop)
+        parent2 = select_parent(portfolio_pop)
+        c1, c2 = crossover_weights(parent1, parent2)
+        new_pop.append(mutate_weights(c1))
+        if len(new_pop) < POP_SIZE:
+            new_pop.append(mutate_weights(c2))
+    portfolio_pop = new_pop
+
+# 4. Display Results
+print("=== Optimal Portfolio Weights ===")
+for asset, weight in zip(assets, best_w):
+    print(f"{asset}: {weight:.2%}")
+
+print(f"\nExpected Annual Return: {best_ret:.2%}")
+print(f"Expected Annual Volatility: {best_vol:.2%}")
+print(f"Maximized Sharpe Ratio: {best_sharpe:.4f}")
+
+# Plot optimization history
+plt.figure(figsize=(8, 4))
+plt.plot(best_sharpe_history, color='green', fontweight='bold')
+plt.title('Portfolio Optimization: Sharpe Ratio Improvement Over Generations')
+plt.xlabel('Generation')
+plt.ylabel('Sharpe Ratio')
+plt.grid(True)
+plt.show()
