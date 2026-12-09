@@ -1,0 +1,96 @@
+import numpy as np
+import random
+import matplotlib.pyplot as plt
+
+# Cellular GA Parameters
+GRID_HEIGHT = 10
+GRID_WIDTH = 10
+POP_SIZE = GRID_HEIGHT * GRID_WIDTH
+GENE_LENGTH = 50
+GENERATIONS = 100
+CROSSOVER_RATE = 0.8
+MUTATION_RATE = 0.02
+
+# Helper to define the Von Neumann (L5) neighborhood coordinates on a toroidal grid
+def get_neighbors(r, c):
+    neighbors = []
+    offsets = [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)]  # Self, North, South, West, East
+    for dr, dc in offsets:
+        nr = (r + dr) % GRID_HEIGHT
+        nc = (c + dc) % GRID_WIDTH
+        neighbors.append((nr, nc))
+    return neighbors
+
+def get_fitness(ind):
+    return sum(ind)
+
+# Initialize a grid of individuals
+grid_pop = np.random.choice([0, 1], size=(GRID_HEIGHT, GRID_WIDTH, GENE_LENGTH)).tolist()
+
+best_fitness_history = []
+average_fitness_history = []
+
+for gen in range(GENERATIONS):
+    # Create a buffer grid to hold the next generation's population
+    next_grid_pop = [[None for _ in range(GRID_WIDTH)] for _ in range(GRID_HEIGHT)]
+    
+    current_best_fit = 0
+    total_fitness = 0
+    
+    for r in range(GRID_HEIGHT):
+        for c in range(GRID_WIDTH):
+            current_ind = grid_pop[r][c]
+            current_fit = get_fitness(current_ind)
+            total_fitness += current_fit
+            
+            if current_fit > current_best_fit:
+                current_best_fit = current_fit
+                
+            # 1. Retrieve neighborhood
+            neighbor_coords = get_neighbors(r, c)
+            neighborhood = [grid_pop[nr][nc] for nr, nc in neighbor_coords]
+            
+            # 2. Local Selection (Tournament Selection among neighbors)
+            candidates = random.sample(neighborhood, 3)
+            parent1 = max(candidates, key=get_fitness)
+            parent2 = max(random.sample(neighborhood, 3), key=get_fitness)
+            
+            # 3. Local Crossover
+            if random.random() < CROSSOVER_RATE:
+                pt = random.randint(1, GENE_LENGTH - 1)
+                child = parent1[:pt] + parent2[pt:]
+            else:
+                child = parent1.copy()
+                
+            # 4. Mutation
+            for i in range(GENE_LENGTH):
+                if random.random() < MUTATION_RATE:
+                    child[i] = 1 - child[i]
+            
+            # 5. Local Replacement (Accept child if it is at least as good as current resident)
+            if get_fitness(child) >= current_fit:
+                next_grid_pop[r][c] = child
+            else:
+                next_grid_pop[r][c] = current_ind.copy()
+                
+    grid_pop = next_grid_pop
+    best_fitness_history.append(current_best_fit)
+    average_fitness_history.append(total_fitness / POP_SIZE)
+    
+    if current_best_fit == GENE_LENGTH:
+        print(f"Global optimum reached in generation {gen}!")
+        break
+
+# Final Output
+print(f"Best Individual Fitness: {best_fitness_history[-1]} / {GENE_LENGTH}")
+
+# Plot Progress
+plt.figure(figsize=(9, 5))
+plt.plot(best_fitness_history, label='Best Fitness', color='darkblue', linewidth=2)
+plt.plot(average_fitness_history, label='Average Fitness', color='orange', linestyle='--')
+plt.title('Cellular Genetic Algorithm Optimization Progress')
+plt.xlabel('Generation')
+plt.ylabel('Fitness Score')
+plt.grid(True)
+plt.legend()
+plt.show()
