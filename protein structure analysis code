@@ -1,0 +1,33 @@
+# Visualize the best folding configuration found
+if best_path:
+    x_coords = [p[0] for p in best_path]
+    y_coords = [p[1] for p in best_path]
+    
+    plt.figure(figsize=(8, 8))
+    # Plot backbone
+    plt.plot(x_coords, y_coords, '-', color='gray', zorder=1, label='Backbone')
+    
+    # Plot monomers
+    h_x, h_y = [], []
+    p_x, p_y = [], []
+    for idx, char in enumerate(PROTEIN_SEQ):
+        if char == 'H':
+            h_x.append(best_path[idx][0])
+            h_y.append(best_path[idx][1])
+        else:
+            p_x.append(best_path[idx][0])
+            p_y.append(best_path[idx][1])
+            
+    plt.scatter(h_x, h_y, color='red', s=300, label='Hydrophobic (H)', zorder=2)
+    plt.scatter(p_x, p_y, color='blue', s=300, label='Polar (P)', zorder=2)
+    
+    # Annotate sequence index
+    for i, (x, y) in enumerate(best_path):
+        plt.text(x, y, str(i+1), color='white', ha='center', va='center', fontweight='bold', zorder=3)
+        
+    plt.title(f"Best Protein Fold found by ACO (Energy: {best_energy})")
+    plt.legend()
+    plt.grid(True)
+    plt.show()
+else:
+    print("No valid configurations found. Try increasing the number of ants or generations.")
