@@ -1,0 +1,65 @@
+def evaluate_population(population):
+    for ind in population:
+        predictions = []
+        for x in x_train:
+            predictions.append(ind.evaluate(x))
+        predictions = np.array(predictions)
+        
+        # Mean Squared Error as penalty
+        mse = np.mean((predictions - y_train) ** 2)
+        # Fitness maps to [0, 1000]
+        ind.fitness = 1000.0 / (1.0 + mse)
+
+def mutate(individual, mutation_rate=0.1):
+    for i in range(individual.chromosome_length):
+        if random.random() < mutation_rate:
+            if i < individual.head_length:
+                individual.gene[i] = random.choice(list(OPERATORS.keys()) + TERMINALS)
+            else:
+                individual.gene[i] = random.choice(TERMINALS)
+
+def run_gea(pop_size=100, generations=50):
+    population = [GEPIndividual(head_length=6) for _ in range(pop_size)]
+    best_fitness_history = []
+    
+    for gen in range(generations):
+        evaluate_population(population)
+        
+        # Sort by fitness
+        population.sort(key=lambda x: x.fitness, reverse=True)
+        best_ind = population[0]
+        best_fitness_history.append(best_ind.fitness)
+        
+        if (gen + 1) % 10 == 0 or gen == 0:
+            print(f"Generation {gen+1:02d} | Best Fitness: {best_ind.fitness:.4f} | Chromosome: {''.join(best_ind.gene)}")
+            
+        # Selection (Roulette Wheel / Tournament style replacement)
+        new_pop = [population[0], population[1]] # Elitist selection
+        while len(new_pop) < pop_size:
+            parent = random.choice(population[:20]) # Select from top 20%
+            child = GEPIndividual(head_length=parent.head_length)
+            child.gene = list(parent.gene)
+            mutate(child)
+            new_pop.append(child)
+            
+        population = new_pop
+        
+    # Evaluate final population
+    evaluate_population(population)
+    population.sort(key=lambda x: x.fitness, reverse=True)
+    return population[0], best_fitness_history
+
+best_expression, history = run_gea(pop_size=150, generations=60)
+
+# Plot actual vs predicted
+y_pred = [best_expression.evaluate(x) for x in x_train]
+
+plt.figure(figsize=(10, 5))
+plt.plot(x_train, y_train, 'o', label='Target ($x^2 + x + 2$)', alpha=0.7)
+plt.plot(x_train, y_pred, '-', label='GEA Best Match', color='green', linewidth=2.5)
+plt.title('Gene Expression Algorithm Symbolic Regression')
+plt.xlabel('x')
+plt.ylabel('y')
+plt.legend()
+plt.grid(True, alpha=0.3)
+plt.show()
