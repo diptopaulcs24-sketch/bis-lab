@@ -1,0 +1,90 @@
+import numpy as np
+import matplotlib.pyplot as plt
+
+def sphere_function(x):
+    """The standard Sphere benchmark function."""
+    return np.sum(x**2)
+
+class GreyWolfOptimizer:
+    def __init__(self, obj_func, num_dimensions, num_wolves=30, max_iter=100, lb=-100, ub=100):
+        self.obj_func = obj_func
+        self.num_dimensions = num_dimensions
+        self.num_wolves = num_wolves
+        self.max_iter = max_iter
+        self.lb = lb
+        self.ub = ub
+        
+        # Initialize positions of wolves randomly within bounds
+        self.positions = np.random.uniform(self.lb, self.ub, (self.num_wolves, self.num_dimensions))
+        
+        # Initialize alpha, beta, and delta positions and their fitness values
+        self.alpha_pos = np.zeros(self.num_dimensions)
+        self.alpha_score = float("inf")
+        
+        self.beta_pos = np.zeros(self.num_dimensions)
+        self.beta_score = float("inf")
+        
+        self.delta_pos = np.zeros(self.num_dimensions)
+        self.delta_score = float("inf")
+        
+        self.convergence_curve = []
+
+    def optimize(self):
+        for l in range(self.max_iter):
+            # Boundary check and fitness evaluation
+            for i in range(self.num_wolves):
+                self.positions[i] = np.clip(self.positions[i], self.lb, self.ub)
+                fitness = self.obj_func(self.positions[i])
+                
+                # Update Alpha, Beta, and Delta
+                if fitness < self.alpha_score:
+                    self.delta_score = self.beta_score
+                    self.delta_pos = np.copy(self.beta_pos)
+                    self.beta_score = self.alpha_score
+                    self.beta_pos = np.copy(self.alpha_pos)
+                    self.alpha_score = fitness
+                    self.alpha_pos = np.copy(self.positions[i])
+                elif fitness < self.beta_score:
+                    self.delta_score = self.beta_score
+                    self.delta_pos = np.copy(self.beta_pos)
+                    self.beta_score = fitness
+                    self.beta_pos = np.copy(self.positions[i])
+                elif fitness < self.delta_score:
+                    self.delta_score = fitness
+                    self.delta_pos = np.copy(self.positions[i])
+            
+            # Linearly decrease parameter 'a' from 2 to 0
+            a = 2.0 - l * (2.0 / self.max_iter)
+            
+            # Update positions of all search agents
+            for i in range(self.num_wolves):
+                for j in range(self.num_dimensions):
+                    # Position update relative to Alpha
+                    r1, r2 = np.random.rand(), np.random.rand()
+                    A1 = 2 * a * r1 - a
+                    C1 = 2 * r2
+                    D_alpha = abs(C1 * self.alpha_pos[j] - self.positions[i, j])
+                    X1 = self.alpha_pos[j] - A1 * D_alpha
+                    
+                    # Position update relative to Beta
+                    r1, r2 = np.random.rand(), np.random.rand()
+                    A2 = 2 * a * r1 - a
+                    C2 = 2 * r2
+                    D_beta = abs(C2 * self.beta_pos[j] - self.positions[i, j])
+                    X2 = self.beta_pos[j] - A2 * D_beta
+                    
+                    # Position update relative to Delta
+                    r1, r2 = np.random.rand(), np.random.rand()
+                    A3 = 2 * a * r1 - a
+                    C3 = 2 * r2
+                    D_delta = abs(C3 * self.delta_pos[j] - self.positions[i, j])
+                    X3 = self.delta_pos[j] - A3 * D_delta
+                    
+                    # Main position update equation of GWO
+                    self.positions[i, j] = (X1 + X2 + X3) / 3
+            
+            self.convergence_curve.append(self.alpha_score)
+            if (l + 1) % 10 == 0 or l == 0:
+                print(f"Iteration {l+1:03d} | Best Fitness (Alpha Score): {self.alpha_score:.4e}")
+                
+        return self.alpha_pos, self.alpha_score, self.convergence_curve
